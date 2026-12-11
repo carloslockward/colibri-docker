@@ -15,6 +15,8 @@ ARG ENGINES="qwen38"
 # "portable" emits SASS for sm_80..sm_120 (covers RTX 3060 / sm_86).
 ARG CUDA_ARCH=portable
 
+ENV DEBIAN_FRONTEND=noninteractive
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends git build-essential ca-certificates && \
     rm -rf /var/lib/apt/lists/*
@@ -32,14 +34,18 @@ RUN make colibri CUDA=1 CUDA_ARCH="${CUDA_ARCH}" && \
 # Stage 2: runtime. CUDA runtime libraries (cudart, cuBLAS) come with the base.
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu24.04
 
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Runs as Unraid's conventional nobody:users (99:100) so files written to the
+# /models bind mount match the rest of appdata. GID 100 ("users") exists in the base.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3 libgomp1 ca-certificates && \
     rm -rf /var/lib/apt/lists/* && \
-    useradd -m -u 1000 colibri && \
-    mkdir /models && chown colibri:colibri /models
+    useradd -m -d /home/colibri -u 99 -g 100 colibri && \
+    mkdir /models && chown 99:100 /models
 
 WORKDIR /app
-COPY --from=build /src/c/ ./
+COPY --from=build --chown=99:100 /src/c/ ./
 RUN find /app -name '*.o' -delete
 
 ARG COLIBRI_VERSION=v2.4.0
