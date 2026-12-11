@@ -41,7 +41,8 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends python3 libgomp1 ca-certificates nginx-light && \
     rm -rf /var/lib/apt/lists/* && \
     useradd -m -d /home/colibri -u 99 -g 100 colibri && \
-    mkdir /models && chown 99:100 /models
+    mkdir /models && chown 99:100 /models && \
+    mkdir -p /var/lib/nginx /var/log/nginx && chown -R 99:100 /var/lib/nginx /var/log/nginx
 
 WORKDIR /app
 COPY --from=build --chown=99:100 /src/c/ ./
