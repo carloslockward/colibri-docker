@@ -12,8 +12,9 @@ FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04 AS build
 ARG COLIBRI_VERSION=v2.4.0
 # Engine families to build. qwen38 runs Qwen4-35B-A3B and Qwen3.8-Flash-Next.
 ARG ENGINES="qwen38"
-# "portable" emits SASS for sm_80..sm_120 (covers RTX 3060 / sm_86).
-ARG CUDA_ARCH=portable
+# Target GPU. sm_86 = RTX 30-series (Ampere, e.g. RTX 3060); one target keeps the
+# CUDA compile ~6x faster than "portable" (sm_80..sm_120). Override for other cards.
+ARG CUDA_ARCH=sm_86
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -25,10 +26,8 @@ WORKDIR /src
 RUN git clone --depth 1 --branch "${COLIBRI_VERSION}" https://github.com/JustVugg/colibri.git .
 
 WORKDIR /src/c
-RUN make colibri CUDA=1 CUDA_ARCH="${CUDA_ARCH}" && \
-    for engine in ${ENGINES}; do \
-        make "${engine}" CUDA=1 CUDA_ARCH="${CUDA_ARCH}" || exit 1; \
-    done
+# One make invocation so the shared CUDA objects are built once, in parallel.
+RUN make -j"$(nproc)" colibri ${ENGINES} CUDA=1 CUDA_ARCH="${CUDA_ARCH}"
 
 # --------------------------------------------------------------------------
 # Stage 2: runtime. CUDA runtime libraries (cudart, cuBLAS) come with the base.
@@ -46,6 +45,8 @@ RUN apt-get update && \
 
 WORKDIR /app
 COPY --from=build --chown=99:100 /src/c/ ./
+# The chat UI (stdlib-only Python); `coli web` looks for it at ui/server.py next to coli.
+COPY --from=build --chown=99:100 /src/ui/ ./ui/
 RUN find /app -name '*.o' -delete
 
 ARG COLIBRI_VERSION=v2.4.0
@@ -56,8 +57,10 @@ LABEL org.opencontainers.image.source="https://github.com/carloslockward/colibri
 ENV PYTHONUNBUFFERED=1
 
 VOLUME ["/models"]
-EXPOSE 8000
+# 8000: OpenAI/Anthropic-compatible API. 8790: chat web UI (`coli web`).
+EXPOSE 8000 8790
+
+COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER colibri
-ENTRYPOINT ["python3", "/app/coli"]
-CMD ["--help"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
