@@ -16,9 +16,8 @@ Images are built by GitHub Actions on pushed tags `vX.Y.Z` and tagged `vX.Y.Z` a
 Requires the NVIDIA Driver plugin. Configure:
 
 - Extra parameters: `--gpus all`
-- Ports: `8790` (chat web UI and Models page), `8000` (OpenAI/Anthropic-compatible API, `/v1`)
+- Ports: `8790` (chat web UI and Models page), `8000` (OpenAI/Anthropic-compatible API, `/v1`). Both are served by nginx inside the container; colibri itself listens on loopback only.
 - Path `/models` to a host folder, e.g. `/mnt/user/appdata/colibri/models` (written as 99:100)
-- `COLI_ALLOWED_HOSTS` (optional): comma-separated host names or IPs clients use to reach the API, e.g. your Unraid IP. Defaults to `*` (any host), which is fine on a home network.
 - `COLI_API_KEY` (recommended): API key required by clients of port 8000. Unset means the API is unauthenticated.
 
 The container starts the web UI with no model loaded. Open `http://<unraid-ip>:8790`, go to the Models page, download a model, and click it to start serving. The API on port 8000 becomes available once a model is running.

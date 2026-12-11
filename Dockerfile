@@ -38,7 +38,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Runs as Unraid's conventional nobody:users (99:100) so files written to the
 # /models bind mount match the rest of appdata. GID 100 ("users") exists in the base.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 libgomp1 ca-certificates && \
+    apt-get install -y --no-install-recommends python3 libgomp1 ca-certificates nginx-light && \
     rm -rf /var/lib/apt/lists/* && \
     useradd -m -d /home/colibri -u 99 -g 100 colibri && \
     mkdir /models && chown 99:100 /models
@@ -57,9 +57,10 @@ LABEL org.opencontainers.image.source="https://github.com/carloslockward/colibri
 ENV PYTHONUNBUFFERED=1
 
 VOLUME ["/models"]
-# 8000: OpenAI/Anthropic-compatible API. 8790: chat web UI (`coli web`).
+# 8000: OpenAI/Anthropic-compatible API. 8790: chat web UI and Models page.
 EXPOSE 8000 8790
 
+COPY --chmod=644 nginx.conf /app/nginx.conf
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER colibri
